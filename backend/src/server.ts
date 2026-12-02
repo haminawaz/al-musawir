@@ -1,9 +1,11 @@
-import { createApp } from "./app.js";
+// Starts the API as a long-running server (npm start). On Vercel this file is not used: Vercel runs
+// the default export of src/app.ts instead.
+import app from "./app.js";
 import { env } from "./config/env.js";
 import { disconnectDatabases } from "./db/client.js";
 import { logger } from "./lib/logger.js";
 
-const server = createApp().listen(env.PORT, env.HOST, () => {
+const server = app.listen(env.PORT, env.HOST, () => {
   logger.info(`API listening on http://${env.HOST === "0.0.0.0" ? "localhost" : env.HOST}:${env.PORT}`);
 });
 

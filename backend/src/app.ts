@@ -1,7 +1,21 @@
 import { randomUUID } from "node:crypto";
 import compression from "compression";
 import express from "express";
-import helmet from "helmet";
+import {
+  contentSecurityPolicy,
+  crossOriginOpenerPolicy,
+  crossOriginResourcePolicy,
+  originAgentCluster,
+  referrerPolicy,
+  strictTransportSecurity,
+  xContentTypeOptions,
+  xDnsPrefetchControl,
+  xDownloadOptions,
+  xFrameOptions,
+  xPermittedCrossDomainPolicies,
+  xPoweredBy,
+  xXssProtection,
+} from "helmet";
 import { pinoHttp } from "pino-http";
 import { env } from "./config/env.js";
 import { db } from "./db/client.js";
@@ -46,8 +60,24 @@ export function createApp() {
       autoLogging: { ignore: (req) => req.url?.startsWith("/health") ?? false },
     }),
   );
-  // JSON API: no HTML is served, so the defaults are fine; the public API is read from other origins.
-  app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+  // Helmet's default security headers, added one by one. (Its default export is typed differently for
+  // ESM and CommonJS, and Vercel's build type-checks it as not callable; the named exports work everywhere.)
+  // The only change from the defaults: the public API is read from other origins, so resources are cross-origin.
+  app.use(
+    contentSecurityPolicy(),
+    crossOriginOpenerPolicy(),
+    crossOriginResourcePolicy({ policy: "cross-origin" }),
+    originAgentCluster(),
+    referrerPolicy(),
+    strictTransportSecurity(),
+    xContentTypeOptions(),
+    xDnsPrefetchControl(),
+    xDownloadOptions(),
+    xFrameOptions(),
+    xPermittedCrossDomainPolicies(),
+    xPoweredBy(),
+    xXssProtection(),
+  );
   app.use(compression());
 
   app.get("/health", (_req, res) => {
@@ -65,3 +95,10 @@ export function createApp() {
   app.use(errorHandler);
   return app;
 }
+
+/**
+ * The app itself. Vercel runs this file's default export as the API (its Express support looks for
+ * src/app.ts before src/server.ts). Other hosts run src/server.ts, which starts this same app.
+ */
+const app = createApp();
+export default app;

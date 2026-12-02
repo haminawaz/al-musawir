@@ -19,7 +19,10 @@ import { projectWarnings, validateProject } from "@/lib/validate";
 import { OpeningsTable, RoomsTable } from "./plan-tables";
 
 /** Edits one project, or creates one (optionally starting from a copy of another). */
-export function ProjectEditor({ slug, duplicateOf }: { slug?: string; duplicateOf?: string }) {
+export function ProjectEditor({ slug: initialSlug, duplicateOf }: { slug?: string; duplicateOf?: string }) {
+  // The project being edited. It starts from the address and follows the saved project after it is
+  // created or its web address changes, without reloading the page (and the lists it already loaded).
+  const [slug, setSlug] = useState(initialSlug);
   const isNew = slug === undefined;
   const router = useRouter();
   const toast = useToast();
@@ -105,15 +108,22 @@ export function ProjectEditor({ slug, duplicateOf }: { slug?: string; duplicateO
       setSaved(result);
       setDraft(result);
       if (isNew) setCreated(true);
+      // Keep the loaded list current (it is used to check web addresses), instead of fetching it again.
+      projects.setData((list) =>
+        list && (list.some((p) => p.slug === slug) ? list.map((p) => (p.slug === slug ? result : p)) : [...list, result]),
+      );
       toast.success(isNew ? `${result.name} created.` : `${result.name} saved.`);
-      if (isNew || result.slug !== slug) router.replace(`/projects/${result.slug}`);
+      if (isNew || result.slug !== slug) {
+        setSlug(result.slug);
+        window.history.replaceState(null, "", `/projects/${result.slug}`);
+      }
     } catch (e) {
       if (e instanceof ApiError && e.details.length) setErrors(e.details);
       toast.error(e instanceof Error ? e.message : "Could not save.");
     } finally {
       setSaving(false);
     }
-  }, [draft, categories.data, projects.data, slug, isNew, toast, router]);
+  }, [draft, categories.data, projects.data, projects.setData, slug, isNew, toast]);
 
   async function remove() {
     if (!saved || isNew) return;

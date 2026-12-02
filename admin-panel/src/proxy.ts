@@ -44,6 +44,17 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Pages only: /api is forwarded to the backend, which checks the session itself.
-  matcher: ["/((?!api/|_next/static|_next/image|favicon.ico|icon.svg).*)"],
+  matcher: [
+    {
+      // Pages only: /api is forwarded to the backend, which checks the session itself.
+      source: "/((?!api/|_next/static|_next/image|favicon.ico|icon.svg).*)",
+      // Link prefetches are skipped. Next.js prefetches every visible link, and checking each one sent
+      // 15-30 identical session checks to the backend per page. A prefetch only loads a page's empty
+      // shell; its data requests are checked by the backend, which sends a signed-out visitor to /login.
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+  ],
 };
